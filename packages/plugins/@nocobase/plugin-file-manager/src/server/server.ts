@@ -19,6 +19,7 @@ import { Readable } from 'stream';
 import { STORAGE_TYPE_ALI_OSS, STORAGE_TYPE_LOCAL, STORAGE_TYPE_S3, STORAGE_TYPE_TX_COS } from '../constants';
 import initActions from './actions';
 import { createFileAccessMiddleware } from './file-access';
+import { resolvePermanentFileReference, type ResolvedFileReference } from './file-reference';
 import { AttachmentInterface } from './interfaces/attachment-interface';
 import { AttachmentModel, GetFileStreamOptions, GetFileURLOptions, StorageClassType, StorageModel } from './storages';
 import StorageTypeAliOss from './storages/ali-oss';
@@ -169,6 +170,10 @@ export class PluginFileManagerServer extends Plugin {
       }
     }
     return false;
+  }
+
+  resolveFileReference(ctx: Context, value: unknown): Promise<ResolvedFileReference | null> {
+    return resolvePermanentFileReference(this, ctx, value);
   }
 
   async createFileRecord(options: FileRecordOptions) {
