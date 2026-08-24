@@ -93,6 +93,7 @@ Do not treat **${toolName}** as optional, and do not finish the task without cal
           });
           currentRoles = roles.map((x) => x.roleName);
         }
+        const roleNames = Array.isArray(currentRoles) ? currentRoles : currentRoles ? [currentRoles] : [];
 
         const employee = await this.workflow.db.getRepository('aiEmployees').findOne({
           filter: {
@@ -107,7 +108,13 @@ Do not treat **${toolName}** as optional, and do not finish the task without cal
           db: this.workflow.app.db,
           log: this.workflow.app.log,
           logger: this.workflow.app.log,
-          state: { currentRoles },
+          state: {
+            currentRole: roleNames.length === 1 ? roleNames[0] : '__union__',
+            currentRoles: roleNames,
+            currentUser: {
+              id: input?.result?.user?.id ?? userId,
+            },
+          },
           auth: {
             user: {
               id: input?.result?.user?.id ?? userId,
@@ -137,7 +144,11 @@ Do not treat **${toolName}** as optional, and do not finish the task without cal
 
         const attachmentPart: Record<string, any> = {};
         if (files?.length) {
-          const { resolveAttachments, resolveFileIds, resolveUrls } = Files.resolvers(this.workflow, attachmentPart);
+          const { resolveAttachments, resolveFileIds, resolveUrls } = Files.resolvers(
+            this.workflow,
+            attachmentPart,
+            aiEmployeeContext,
+          );
           await resolveAttachments(files);
           await resolveFileIds(files);
           await resolveUrls(files);

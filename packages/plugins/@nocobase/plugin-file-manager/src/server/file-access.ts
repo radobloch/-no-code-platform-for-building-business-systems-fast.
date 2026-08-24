@@ -10,51 +10,10 @@
 import type { Context, Next } from '@nocobase/actions';
 import type { DataSource } from '@nocobase/data-source-manager';
 import type { PluginFileManagerServer } from './server';
-import { normalizeFileAccessExtname, trimPublicPath } from './utils';
+import { parsePermanentFileReference } from './file-reference';
+import { trimPublicPath } from './utils';
 
 const DEFAULT_APP_NAME = 'main';
-const IDENTIFIER_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9_-]*$/;
-
-function stripPublicPath(path: string) {
-  const publicPath = trimPublicPath(process.env.APP_PUBLIC_PATH);
-  if (publicPath && (path === publicPath || path.startsWith(`${publicPath}/`))) {
-    return path.slice(publicPath.length) || '/';
-  }
-  return path;
-}
-
-function parseFileAccessPath(path: string) {
-  const normalizedPath = stripPublicPath(path);
-  const segments = normalizedPath.split('/').filter(Boolean);
-  if (segments[0] !== 'files') {
-    return null;
-  }
-  if (segments.length !== 5) {
-    throw Object.assign(new Error('Invalid file URL'), { status: 404 });
-  }
-  try {
-    const fileIdSegment = decodeURIComponent(segments[4]);
-    const extnameIndex = fileIdSegment.lastIndexOf('.');
-    const extname = extnameIndex > 0 ? normalizeFileAccessExtname(fileIdSegment.slice(extnameIndex)) : '';
-    const params = {
-      appName: decodeURIComponent(segments[1]),
-      dataSourceKey: decodeURIComponent(segments[2]),
-      collectionName: decodeURIComponent(segments[3]),
-      id: extname ? fileIdSegment.slice(0, extnameIndex) : fileIdSegment,
-      extname: extname || undefined,
-    };
-    if (
-      !IDENTIFIER_PATTERN.test(params.appName) ||
-      !IDENTIFIER_PATTERN.test(params.dataSourceKey) ||
-      !IDENTIFIER_PATTERN.test(params.collectionName)
-    ) {
-      throw Object.assign(new Error('Invalid file URL'), { status: 404 });
-    }
-    return params;
-  } catch (error) {
-    throw Object.assign(new Error('Invalid file URL'), { status: 404 });
-  }
-}
 
 function getApiBasePath(dataSource: DataSource) {
   return trimPublicPath(dataSource.resourceManager?.options?.prefix);
@@ -62,7 +21,7 @@ function getApiBasePath(dataSource: DataSource) {
 
 export function createFileAccessMiddleware(plugin: PluginFileManagerServer) {
   return async function handleFileAccess(ctx: Context, next: Next) {
-    const pathParams = parseFileAccessPath(ctx.path);
+    const pathParams = parsePermanentFileReference(ctx.path, { allowTemporaryAccessToken: true });
     if (!pathParams) {
       return next();
     }

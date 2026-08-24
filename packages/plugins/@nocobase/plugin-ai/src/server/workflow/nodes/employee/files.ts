@@ -10,6 +10,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import type { Context } from '@nocobase/actions';
 import { AIEmployeeInstructionFiles } from './types';
 import _ from 'lodash';
 import axios from 'axios';
@@ -29,7 +30,7 @@ function appendSource(record: unknown, source: AttachmentSource) {
 }
 
 export abstract class Files {
-  static resolvers(plugin: Plugin, attachmentPart: { attachments?: unknown[] }) {
+  static resolvers(plugin: Plugin, attachmentPart: { attachments?: unknown[] }, context?: Context) {
     const resolveAttachments = async (files: AIEmployeeInstructionFiles[]) => {
       const attachments = files
         .filter((it) => it.type === 'attachments')
@@ -90,6 +91,17 @@ export abstract class Files {
         const storageName = settings?.options?.storage;
         const attachments = await Promise.all(
           urls.map(async (url) => {
+            if (context) {
+              const resolved = await fileManager.resolveFileReference(context, url);
+              if (resolved) {
+                return resolved.attachment;
+              }
+            }
+            try {
+              new URL(url);
+            } catch (error) {
+              throw new Error(`File URL must be an absolute URL or a NocoBase permanent file URL: ${url}`);
+            }
             const response = await axios.get(url, {
               responseType: 'arraybuffer',
             });

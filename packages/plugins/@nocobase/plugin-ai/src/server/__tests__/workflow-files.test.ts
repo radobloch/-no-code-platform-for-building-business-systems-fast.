@@ -54,6 +54,50 @@ describe('workflow AI employee files', () => {
     ]);
   });
 
+  it('uses the original attachment for NocoBase permanent file urls', async () => {
+    vi.mocked(axios.get).mockClear();
+    const attachment = {
+      id: 24,
+      filename: 'report.pdf',
+      storageId: 1,
+      source: {
+        dataSourceKey: 'main',
+        collectionName: 'attachments',
+        trustworthy: true,
+      },
+    };
+    const resolveFileReference = vi.fn(async () => ({
+      attachment,
+      dataSourceKey: 'main',
+      collectionName: 'attachments',
+    }));
+    const createFileRecord = vi.fn();
+    const plugin = {
+      db: {
+        getRepository: () => ({
+          findOne: async () => ({ options: { storage: 'local' } }),
+        }),
+      },
+      pm: {
+        get: () => ({ resolveFileReference, createFileRecord }),
+      },
+    } as unknown as Plugin;
+    const attachmentPart: { attachments?: unknown[] } = {};
+    const context = { state: { currentUser: { id: 1 }, currentRoles: ['member'] } };
+
+    await Files.resolvers(plugin, attachmentPart, context as never).resolveUrls([
+      {
+        type: 'file_url',
+        value: '/files/main/main/attachments/24.pdf',
+      },
+    ]);
+
+    expect(resolveFileReference).toHaveBeenCalledWith(context, '/files/main/main/attachments/24.pdf');
+    expect(axios.get).not.toHaveBeenCalled();
+    expect(createFileRecord).not.toHaveBeenCalled();
+    expect(attachmentPart.attachments).toEqual([attachment]);
+  });
+
   it('does not overwrite stored filenames when resolving file urls', async () => {
     vi.mocked(axios.get).mockResolvedValue({
       data: Buffer.from('image'),
